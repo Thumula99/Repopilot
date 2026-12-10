@@ -38,13 +38,12 @@ st.caption("A free-friendly Agentic RAG support engineer for GitHub repositories
 with st.sidebar:
     st.header("Setup")
     provider = st.selectbox("LLM provider", ["offline", "gemini", "ollama"], index=0)
-    gemini_key = st.text_input(
-        "Gemini API key",
-        value=get_secret_or_env("GEMINI_API_KEY", ""),
-        type="password",
-        help="Optional. Leave empty to use offline extractive mode.",
-    )
-    gemini_model = st.text_input("Gemini model", value=get_secret_or_env("GEMINI_MODEL", "gemini-2.5-flash"))
+
+    # Gemini credentials stay in Streamlit secrets or environment variables.
+    # They are intentionally not displayed or editable in the UI.
+    gemini_key = get_secret_or_env("GEMINI_API_KEY", "")
+    gemini_model = get_secret_or_env("GEMINI_MODEL", "gemini-2.5-flash")
+
     ollama_model = st.text_input("Ollama model", value=get_secret_or_env("OLLAMA_MODEL", "llama3.1"))
     github_token = st.text_input(
         "GitHub token",
@@ -188,6 +187,6 @@ with about_tab:
         - Bug-report generation and priority classification
         - Retrieval evaluation dashboard
 
-        Start in `offline` mode for zero cost. Add a free Gemini API key or use Ollama locally when you want stronger answers.
+        Start in `offline` mode for zero cost. Configure a Gemini API key as a Streamlit secret or environment variable when stronger hosted answers are needed.
         """
     )
