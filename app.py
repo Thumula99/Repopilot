@@ -20,9 +20,11 @@ from repopilot.github_loader import GitHubLoader, parse_github_url
 from repopilot.graph import RepoPilotAgent
 from repopilot.store import ChromaStore, safe_collection_name
 from repopilot.tickets import classify_priority
+from repopilot.ui_styles import inject_custom_css, render_3d_metrics, render_hero_banner
 
 
 st.set_page_config(page_title="RepoPilot", page_icon="🛠️", layout="wide")
+inject_custom_css()
 
 
 def get_secret_or_env(name: str, default: str = "") -> str:
@@ -32,25 +34,10 @@ def get_secret_or_env(name: str, default: str = "") -> str:
         return os.getenv(name, default)
 
 
-st.title("🛠️ RepoPilot")
-st.caption("A free-friendly Agentic RAG support engineer for GitHub repositories.")
+render_hero_banner()
 
 with st.sidebar:
     st.header("Setup")
-    provider = st.selectbox("LLM provider", ["offline", "gemini", "ollama"], index=0)
-
-    # Gemini credentials stay in Streamlit secrets or environment variables.
-    # They are intentionally not displayed or editable in the UI.
-    gemini_key = get_secret_or_env("GEMINI_API_KEY", "")
-    gemini_model = get_secret_or_env("GEMINI_MODEL", "gemini-2.5-flash")
-
-    ollama_model = st.text_input("Ollama model", value=get_secret_or_env("OLLAMA_MODEL", "llama3.1"))
-    github_token = st.text_input(
-        "GitHub token",
-        value=get_secret_or_env("GITHUB_TOKEN", ""),
-        type="password",
-        help="Optional. Public repos work without it, but GitHub rate limits are lower.",
-    )
     chroma_dir = st.text_input("Chroma directory", value=get_secret_or_env("CHROMA_DIR", "data/chroma"))
 
     st.divider()
@@ -60,11 +47,11 @@ with st.sidebar:
     max_issues = st.slider("Max issues to ingest", min_value=0, max_value=100, value=30, step=10)
 
 settings = get_settings(
-    llm_provider=provider,
-    gemini_api_key=gemini_key,
-    gemini_model=gemini_model,
-    ollama_model=ollama_model,
-    github_token=github_token,
+    llm_provider=get_secret_or_env("LLM_PROVIDER", "offline"),
+    gemini_api_key=get_secret_or_env("GEMINI_API_KEY", ""),
+    gemini_model=get_secret_or_env("GEMINI_MODEL", "gemini-2.5-flash"),
+    ollama_model=get_secret_or_env("OLLAMA_MODEL", "llama3.1"),
+    github_token=get_secret_or_env("GITHUB_TOKEN", ""),
     chroma_dir=chroma_dir,
 )
 
@@ -78,15 +65,12 @@ if repo_url.strip():
 store = ChromaStore(settings.chroma_dir, collection_name=collection_name)
 agent = RepoPilotAgent(store, settings)
 
-col_a, col_b, col_c = st.columns(3)
-col_a.metric("Indexed chunks", store.count())
-col_b.metric("Collection", collection_name)
-col_c.metric("Mode", provider)
+render_3d_metrics(store.count(), collection_name, "online")
 
 if st.sidebar.button("Ingest / re-index repo", type="primary", disabled=not bool(repo_url.strip())):
     with st.spinner("Fetching GitHub repo, chunking files, and indexing locally..."):
         try:
-            loader = GitHubLoader(token=github_token or None)
+            loader = GitHubLoader(token=settings.github_token or None)
             documents = loader.load_repo(repo_url, max_files=max_files, max_issues=max_issues)
             chunks = chunk_documents(documents)
             store.reset()
